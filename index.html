@@ -85,7 +85,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-deco
     <h1>บัญชี RO</h1>
     <div id="gate">
       <p id="gmsg" style="font-size:18px;margin:14px 0 18px">กำลังเปิด…</p>
-      <div class="row"><button type="button" class="main" id="login" style="flex:none" hidden>เข้าสู่ระบบด้วย Google</button><button type="button" id="retry" hidden>ลองใหม่</button><button type="button" id="swap" hidden>ใช้บัญชีอื่น</button></div>
+      <div class="row"><button type="button" id="retry" hidden>ลองใหม่</button></div>
     </div>
     <div id="sums" hidden>
     <p class="big num" id="net">…</p>
@@ -131,10 +131,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-deco
   <table><thead><tr><th>ชื่อ</th><th>รับ</th><th>จ่าย</th><th>คงเหลือ</th></tr></thead><tbody id="people"></tbody></table>
   <p id="split" style="margin-top:14px"></p>
   <details id="manage"><summary>แก้ชื่อหรือเพิ่มคน</summary><div id="names"></div></details>
-  <details><summary>คนที่เข้าใช้ได้</summary><p class="soft">คนในรายชื่อนี้เห็นและแก้ได้ทุกรายการ ใส่อีเมล Google ของเพื่อนเพื่อให้เข้าใช้ได้</p><div id="members" class="lines"></div>
-    <form id="invite" class="lines"><div class="row"><input id="mail" type="email" required placeholder="friend@gmail.com" aria-label="อีเมลเพื่อน"><button>เพิ่ม</button></div></form></details>
   <details><summary>สำรองและนำเข้าข้อมูล</summary><div class="row"><button type="button" id="export">บันทึกไฟล์สำรอง</button><button type="button" id="import">นำเข้าไฟล์</button><input type="file" id="file" accept=".json,application/json" hidden></div></details>
-  <p style="margin-top:18px" class="row"><span id="me" class="soft" style="align-self:center;overflow-wrap:anywhere"></span><button type="button" id="logout">ออกจากระบบ</button></p>
 </div></section>
 
 <section class="band"><div class="wrap">

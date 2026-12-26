@@ -1,40 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    function me() { return request.auth.token.email.lower(); }
-    // เข้าได้เฉพาะคนที่ล็อกอิน Google และมีอีเมลอยู่ใน members
-    function member() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && exists(/databases/$(db)/documents/members/$(me()));
+    // ใครมีลิงก์ลับก็ดู ลง แก้ และลบได้ ในกฎเก็บเฉพาะ SHA-256 ของกุญแจ ไม่ใช่ตัวกุญแจ
+    function ok(key) {
+      return hashing.sha256(key).toHexString().lower() == '36193551f94653a8613e97a5b652d6d822564e58627896a35a92c4e761afefb6';
     }
     function validEntry(d) {
       return d.keys().hasOnly(['who', 'type', 'amount', 'item', 'date', 'time', 'created'])
         && d.keys().hasAll(['who', 'type', 'amount', 'date'])
         && d.who is string && d.who.size() <= 100
         && d.type in ['in', 'out']
-        && d.amount is number && d.amount > 0
+        && d.amount is number && d.amount > 0 && d.amount <= 1000000000
         && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.get('item', '') is string && d.get('item', '').size() <= 200
         && d.get('time', '') is string && d.get('time', '').size() <= 5
         && d.get('created', 0) is number;
     }
-    match /entries/{id} {
-      allow read, delete: if member();
-      allow create, update: if member() && validEntry(request.resource.data);
+    match /books/{key}/entries/{id} {
+      allow read, delete: if ok(key);
+      allow create, update: if ok(key) && validEntry(request.resource.data);
     }
-    match /people/{id} {
-      allow read: if member();
-      allow create, update: if member()
+    match /books/{key}/people/{id} {
+      allow read: if ok(key);
+      allow create, update: if ok(key)
         && request.resource.data.keys().hasOnly(['name', 'order'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 40;
-    }
-    match /members/{email} {
-      allow read: if member();
-      allow create: if member() && email == email.lower();
-      allow delete: if member() && email != me();
     }
   }
 }

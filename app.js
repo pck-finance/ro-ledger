@@ -10,7 +10,7 @@ const short=s=>day(s,{day:'numeric',month:'short',year:'2-digit'});
 const mem={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const put=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
 
-let init=false, db=null, me='', members=[], stops=[], entries=[], people=[], gotE=false, gotP=false, who=mem.get('ro-who')||'', type='in', editing='', busy=false, readonly=false, undo=null, toastT;
+let init=false, db=null, stops=[], entries=[], people=[], gotE=false, gotP=false, who=mem.get('ro-who')||'', type='in', editing='', busy=false, readonly=false, undo=null, toastT;
 
 // เหรียญในภาพ
 $('coins').innerHTML=[[60,232],[120,232],[180,232],[240,232],[300,232],[90,214],[150,214],[210,214],[270,214],[120,196],[180,196],[240,196]]
@@ -26,7 +26,7 @@ const say=(t,bad)=>{$('note').textContent=t;$('note').hidden=!t};
 function toast(t,fn){undo=fn||null;$('toast').firstChild.textContent=t;$('toast').lastChild.hidden=!fn;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,fn?9000:3000)}
 function fail(e){
   const c=e?.code;
-  toast(c==='permission-denied'?'บันทึกไม่ได้ บัญชีนี้ไม่มีสิทธิ์ หรือข้อมูลไม่ถูกรูปแบบ':
+  toast(c==='permission-denied'?'บันทึกไม่ได้ ข้อมูลไม่ถูกรูปแบบ':
     c==='resource-exhausted'?'ใช้เกินโควตาฟรีของวันนี้แล้ว ลองใหม่พรุ่งนี้':c==='not-found'?'รายการนี้ถูกลบไปแล้ว':'บันทึกไม่ได้ ลองกดอีกครั้ง');
 }
 
@@ -134,18 +134,6 @@ $('copy').onclick=async()=>{
 };
 for(const i of['q','fwho','ftype','month'])$(i).addEventListener('input',draw);
 
-// ---------- คนที่เข้าใช้ได้ ----------
-function drawMembers(){put($('members'),members.map(m=>`<div class="row"><span style="overflow-wrap:anywhere">${esc(m)}${m===me?' <span class="soft">(คุณ)</span>':''}</span>${m===me?'':`<button type="button" data-kick="${esc(m)}">เอาออก</button>`}</div>`).join(''))}
-$('members').onclick=async ev=>{
-  const b=ev.target.closest('[data-kick]');if(!b||!db)return;const m=b.dataset.kick;b.disabled=true;
-  try{await send(db.collection('members').doc(m).delete());toast('เอา '+m+' ออกแล้ว',()=>db.collection('members').doc(m).set({added:Date.now()}))}catch(e){b.disabled=false;fail(e)}
-};
-$('invite').onsubmit=async ev=>{
-  ev.preventDefault();const m=$('mail').value.trim().toLowerCase();if(!db||!m)return;
-  if(members.includes(m)){toast('มีอีเมลนี้อยู่แล้ว');return}
-  try{await send(db.collection('members').doc(m).set({added:Date.now()}));$('mail').value='';toast('เพิ่มแล้ว ส่งลิงก์ให้เพื่อนได้เลย')}catch(e){fail(e)}
-};
-
 // ---------- สำรองและนำเข้า ----------
 $('export').onclick=()=>{
   const a=document.createElement('a');
@@ -168,46 +156,37 @@ $('file').onchange=async()=>{
   $('import').disabled=false;
 };
 
-// ---------- ล็อกอิน ----------
-function gate(msg,{login,retry,swap}={}){
+// ---------- เชื่อมต่อ ----------
+// กุญแจอยู่หลัง # ในลิงก์ เบราว์เซอร์ไม่ส่งส่วนนี้ไปกับคำขอหน้าเว็บ เครื่องที่เคยเข้าได้แล้วจะจำไว้ให้
+const key=(location.hash.slice(1)||mem.get('ro-key')||'').trim();
+function gate(msg,{retry}={}){
   $('gate').hidden=!msg;$('sums').hidden=!!msg;document.querySelector('main').hidden=!!msg;
-  $('gmsg').textContent=msg||'';$('login').hidden=!login;$('retry').hidden=!retry;$('swap').hidden=!swap;
+  $('gmsg').textContent=msg||'';$('retry').hidden=!retry;
 }
-function stop(){stops.forEach(f=>f());stops=[];db=null;gotE=gotP=init=false;entries=[];people=[];members=[]}
+function stop(){stops.forEach(f=>f());stops=[];db=null;gotE=gotP=init=false;entries=[];people=[]}
 function connect(){
   stop();gate('กำลังโหลดข้อมูล…');
   const late=setTimeout(()=>{if(gotE)say('ข้อมูลอาจไม่ล่าสุด เช็กอินเทอร์เน็ต');else gate('ยังโหลดข้อมูลไม่ได้ เช็กอินเทอร์เน็ต ระบบจะลองต่อให้เอง',{retry:true})},10000);
   const bad=e=>{clearTimeout(late);stop();say('');
-    e?.code==='permission-denied'?gate(`อีเมล ${me} ยังไม่ได้รับอนุญาต ให้คนที่ใช้งานอยู่เพิ่มอีเมลนี้ที่ “คนที่เข้าใช้ได้”`,{retry:true,swap:true})
-      :gate('หลุดจากฐานข้อมูล ลองใหม่อีกครั้ง',{retry:true})};
+    gate(e?.code==='permission-denied'?'ลิงก์นี้ใช้ไม่ได้ ขอลิงก์เต็มจากเพื่อนอีกครั้ง':'หลุดจากฐานข้อมูล ลองใหม่อีกครั้ง',{retry:true})};
   const on=(c,fn)=>stops.push(backend.db.collection(c).onSnapshot(s=>{
     if(s.metadata.fromCache&&s.empty)return;
     if(!s.metadata.fromCache)clearTimeout(late);
     fn(s.docs.map(x=>({...x.data(),id:x.id})));
-    if(gotE&&gotP&&!$('gate').hidden)gate('');
+    if(gotE&&gotP&&!$('gate').hidden){gate('');mem.set('ro-key',key);if(location.hash.slice(1)!==key)history.replaceState(null,'','#'+key)}
   },bad));
   db=backend.db;
   on('people',a=>{gotP=true;people=a.sort((x,y)=>(x.order||0)-(y.order||0));form();names();draw();first()});
   on('entries',a=>{gotE=true;const k=e=>e.date+(e.time||'')+'|'+String(e.created||0).padStart(15,'0');
     entries=a.filter(valid).sort((x,y)=>k(x)<k(y)?1:-1);form();draw();first()});
-  on('members',a=>{members=a.map(x=>x.id).sort();drawMembers()});
 }
-$('login').onclick=$('swap').onclick=async()=>{
-  try{await backend.signIn()}catch(e){
-    if(/popup-closed|cancelled/.test(e?.code))return;
-    toast(e?.code==='auth/popup-blocked'?'เบราว์เซอร์บล็อกหน้าต่างล็อกอิน อนุญาตป๊อปอัปแล้วลองใหม่':e?.code==='auth/unauthorized-domain'?'ยังไม่ได้เพิ่มโดเมนนี้ใน Firebase (Authorized domains)':'ล็อกอินไม่ได้ ลองเปิดใน Chrome หรือ Safari');
-  }
-};
-$('retry').onclick=()=>me?connect():location.reload();
-// โหลดหน้าใหม่เพื่อไม่ให้ยอดเงินค้างอยู่ในหน้า
-$('logout').onclick=async()=>{await backend.signOut();location.reload()};
+$('retry').onclick=()=>location.reload();
+addEventListener('hashchange',()=>location.reload());
 
 form();names();
 if(!backend.configured)gate('ยังไม่ได้ตั้งค่า Firebase ดูวิธีใน README');
+else if(!/^[\w-]{20,60}$/.test(key))gate('จดรายรับรายจ่ายร่วมกับเพื่อน เปิดด้วยลิงก์เต็มที่เพื่อนส่งให้');
 else try{
-  await backend.load();
-  backend.onUser(u=>{
-    me=(u?.email||'').toLowerCase();$('me').textContent=me;say('');reset();
-    if(me)connect();else{stop();gate('จดรายรับรายจ่ายร่วมกับเพื่อน เข้าสู่ระบบเพื่อดูยอด',{login:true})}
-  });
+  await backend.load(key);
+  connect();
 }catch{gate('โหลดระบบไม่สำเร็จ เช็กอินเทอร์เน็ต',{retry:true})}
